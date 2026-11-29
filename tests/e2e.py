@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from playwright.sync_api import sync_playwright
 
 APP = "http://localhost:4173/"
-DB = {"events": [], "posts": [], "likes": [], "reports": []}
+DB = {"events": [], "posts": [], "likes": [], "reports": [], "comments": [], "comment_reports": []}
 FILES = {}
 HOST = "11111111-1111-1111-1111-111111111111"
 LOG = []
@@ -85,7 +85,8 @@ def handle(route):
                     if me == HOST: r.update(host_id=me, status="live", paid=True)
                     else: return route.fulfill(status=403, headers=hdr, body=json.dumps({"message": "new row violates row-level security policy"}))
                 if m.group(1) == "posts": r = {"in_feed": True, "to_host": True, "guests_can_save": True, "hidden": False, "caption": "", "author_id": me, **r}
-                if m.group(1) in ("likes", "reports"): r["user_id"] = me
+                if m.group(1) in ("likes", "reports", "comment_reports"): r["user_id"] = me
+                if m.group(1) == "comments": r["author_id"] = me
                 t.append(r); rows.append(r)
         elif req.method == "PATCH":
             body = json.loads(req.post_data); rows = [r for r in t if match(r, q)]
@@ -148,6 +149,10 @@ with sync_playwright() as pw:
     vid = [p for p in DB["posts"] if p["kind"] == "video"]
     print("video post:", vid and (vid[0]["media_path"], len(FILES["media/" + vid[0]["media_path"]][0]), "bytes", "to_host", vid[0]["to_host"]))
     g.click("button[data-like]"); g.wait_for_timeout(300); print("likes:", len(DB["likes"]))
+    g.locator("button[data-cm]").first.click(); g.wait_for_selector("[data-cmin]")
+    g.fill("[data-cmin]", "Best night ever"); g.press("[data-cmin]", "Enter"); g.wait_for_timeout(500)
+    g.fill("[data-cmin]", "Love you two"); g.press("[data-cmin]", "Enter"); g.wait_for_timeout(500); shot(g, "11b-comments")
+    print("comments:", [c["body"] for c in DB["comments"]])
     g.click("[data-tab=mine]"); g.wait_for_timeout(500); shot(g, "12-mine")
     g.click("[data-tab=time]"); g.wait_for_timeout(500); shot(g, "13-timeline")
 
@@ -156,11 +161,16 @@ with sync_playwright() as pw:
     g2.goto(link); g2.fill("#gname", "Sam"); g2.click("text=Join the event"); g2.wait_for_selector("text=Add from your camera roll")
     g2.click("[data-tab=feed]"); g2.wait_for_selector("[data-report]"); g2.click("[data-report]"); g2.click("#yes"); g2.wait_for_timeout(400)
     print("reports:", len(DB["reports"]))
+    g2.reload(); g2.wait_for_selector("[data-tab=feed]"); g2.click("[data-tab=feed]"); g2.wait_for_selector(".cmpeek"); shot(g2, "13b-peek"); g2.locator(".cmpeek").first.click(); g2.locator("[data-cmrep]").first.click(); g2.wait_for_timeout(400)
+    print("comment reports:", len(DB["comment_reports"]))
 
     # host sees it
     h.reload(); h.wait_for_selector("text=What guests sent"); h.wait_for_timeout(800); shot(h, "14-host-inbox")
     print("host inbox rows:", h.locator(".irow").count(), "reported chips:", h.locator(".chip.r").count(), "sent chips:", h.locator(".irow .chip:has-text('Sent to you')").count())
     h.locator("[data-hide]").first.click(); h.wait_for_timeout(400); print("hidden:", [p["hidden"] for p in DB["posts"]])
+    h.click("text=Edit the event"); h.wait_for_selector("text=Edit event"); h.wait_for_timeout(800); shot(h, "14b-edit")
+    h.fill("#p-host", "Maya and Leo"); h.locator("button[data-a=create]").last.click(); h.wait_for_selector("text=What guests sent")
+    print("edited host name:", DB["events"][0]["host_name"])
     h.click("text=End the event now"); h.click("#yes"); h.wait_for_timeout(500); shot(h, "15-host-ended")
     print("status:", ev["status"])
 

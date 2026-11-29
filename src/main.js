@@ -15,7 +15,7 @@ const app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const I = { mine: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0114 0v1"/>', cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', feed: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="10" height="8"/><path d="M7 17h7"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', dl: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', up: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>' };
+const I = { mine: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0114 0v1"/>', cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', feed: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="10" height="8"/><path d="M7 17h7"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', dl: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', chat: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>', up: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>' };
 const COLORS = ["#D84C9A", "#8A6DC7", "#D2762E", "#3A9AB3", "#5E8C4A", "#B9874A"];
 const BRAND = `<div class="brand"><img src="./logo.png" alt=""><b>MOMENTARY MOMENTOS</b><em>EVENTS</em><i>Little moments. Big meaning.</i></div>`;
 
@@ -132,17 +132,17 @@ async function planner(id) {
   function view() {
     const top = `<div class="topbar">${step > 0 ? `<button class="ghost" data-a="back">‹ Back</button>` : `<a class="ghost" href="${id ? `#/host/event/${id}` : "#/host"}" style="line-height:40px;text-decoration:none">‹ ${id ? "Cancel" : "My events"}</a>`}<span class="cap">Step ${step + 1} of 4 · ${STEPS[step]}</span></div><div class="steps">${STEPS.map((_, k) => `<i class="${k <= step ? "on" : ""}"></i>`).join("")}</div>`;
     let b = "";
-    if (step === 0) b = `<p class="h2">${id ? "Edit your event" : "Plan your event"}</p><p class="body" style="margin:4px 0 12px">Guests see this when they scan your QR code.</p>
+    const s0 = () => `<p class="h2">${id ? "Details" : "Plan your event"}</p><p class="body" style="margin:4px 0 12px">Guests see this when they scan your QR code.</p>
       <label class="lab2" for="p-name">Event name</label><input class="input" id="p-name" data-f="name" value="${esc(ev.name)}" maxlength="80" placeholder="Maya & Leo's Engagement">
       <label class="lab2" for="p-host">Hosted by</label><input class="input" id="p-host" data-f="host_name" value="${esc(ev.host_name)}" maxlength="60" placeholder="Maya & Leo">
       <div class="two"><div><label class="lab2" for="p-d">Start date</label><input class="input" type="date" id="p-d" data-f="start_date" value="${ev.start_date}"></div><div><label class="lab2" for="p-e">End date (optional)</label><input class="input" type="date" id="p-e" data-f="end_date" value="${ev.end_date}" min="${ev.start_date}"></div></div>
       <div class="two"><div><label class="lab2" for="p-st">Start time</label><input class="input" type="time" id="p-st" data-f="start_time" value="${ev.start_time}"></div><div><label class="lab2" for="p-et">End time</label><input class="input" type="time" id="p-et" data-f="end_time" value="${ev.end_time}"></div></div>
       <div class="note" id="p-note">Guests can capture until <b>${esc(capUntil())}</b>. Then the frame retires and the feed becomes an album until ${esc(albumUntil())}.</div>
-      <button class="btn" data-a="next">Next: design the frame</button>`;
-    if (step === 1) {
+      ${id ? "" : `<button class="btn" data-a="next">Next: design the frame</button>`}`;
+    const s1 = () => {
       const f = ev.frame, cu = f.style === "custom", anyText = f.title == null || f.title || f.line2 || f.dateText == null || f.dateText;
       const row = (k, label, ph, val) => `<div class="srow wrow"><label class="lab2" for="w-${k}" style="margin:0">${label}</label><input class="input" id="w-${k}" data-w="${k}" placeholder="${ph}" value="${esc(val)}" maxlength="48"><button data-clr="${k}" aria-label="Remove ${label}">×</button></div>`;
-      b = `<p class="h2">Design your frame</p><p class="body" style="margin:4px 0 12px">Every guest's photos and videos get this frame.</p>
+      return `<p class="h2">${id ? "Frame" : "Design your frame"}</p><p class="body" style="margin:4px 0 12px">Every guest's photos and videos get this frame.</p>
       <div style="margin:0 8px 12px"><canvas class="framepic" id="pv" width="540" height="672" aria-label="Frame preview"></canvas></div>
       <label class="btn2 pick" style="margin:0 0 12px">${tryImg ? "Try a different photo" : "Try it on my own photo"}<input type="file" accept="image/*" data-up="try"></label>
       ${cu ? `<span class="lab2">Color</span><div class="sw2">${SWATCH.map(([bg], k) => `<button class="${f.bg === k && !f.img ? "on" : ""}" style="background:${bg}" data-sw="${k}" aria-label="Color ${k + 1}"></button>`).join("")}</div>
@@ -156,16 +156,21 @@ async function planner(id) {
       <button class="btn2" data-a="tpl">Get the blank template</button>
       <label class="btn2 pick">${f.img ? "Upload a different frame" : "Upload my decorated frame"}<input type="file" accept="image/png,image/jpeg,image/webp" data-up="frame"></label>${f.img ? `<button class="ghost" style="width:100%;margin-top:4px" data-a="noimg">Remove my frame</button>` : ""}</div>` : ""}
       <span class="lab2" style="margin-top:12px">${cu ? "Or start from a ready-made frame" : "Frame"}</span><div class="chips">${Object.entries(READY).map(([k, l]) => `<button class="${f.style === k ? "on" : ""}" data-style="${k}">${l}</button>`).join("")}</div>
-      <button class="btn" data-a="next" style="margin-top:6px">Next: the schedule</button>`;
-    }
-    if (step === 2) b = `<p class="h2">The schedule</p><p class="body" style="margin:4px 0 12px">These moments show on the timeline, with guests' momentos placed around them. Optional.</p>
+      ${id ? "" : `<button class="btn" data-a="next" style="margin-top:6px">Next: the schedule</button>`}`;
+    };
+    const s2 = () => `<p class="h2">The schedule</p><p class="body" style="margin:4px 0 12px">These moments show on the timeline, with guests' momentos placed around them. Optional.</p>
       ${ev.schedule.map((s, k) => `<div class="srow"><input class="input" type="time" data-st="${k}" value="${s.time}" aria-label="Time"><input class="input" data-sl="${k}" value="${esc(s.label)}" placeholder="What happens" aria-label="What happens" maxlength="60"><button data-srm="${k}" aria-label="Remove">×</button></div>`).join("")}
-      <button class="btn2" data-a="sadd" style="margin:4px 0 14px">＋ Add a moment</button><button class="btn" data-a="next">Next: review</button>`;
-    if (step === 3) b = `<p class="h2">Review</p><div style="margin:10px 0 14px">${[["Event", ev.name], ["Hosted by", ev.host_name], ["When", whenT(ev)], ["Capture closes", capUntil()], ["Album open until", albumUntil()], ["Frame", READY[ev.frame.style]], ["Schedule", `${ev.schedule.filter(s => s.time && s.label.trim()).length} moments`]].map(([k, v]) => `<div class="sumr"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
+      <button class="btn2" data-a="sadd" style="margin:4px 0 14px">＋ Add a moment</button>${id ? "" : `<button class="btn" data-a="next">Next: review</button>`}`;
+    const s3 = () => `<p class="h2">Review</p><div style="margin:10px 0 14px">${[["Event", ev.name], ["Hosted by", ev.host_name], ["When", whenT(ev)], ["Capture closes", capUntil()], ["Album open until", albumUntil()], ["Frame", READY[ev.frame.style]], ["Schedule", `${ev.schedule.filter(s => s.time && s.label.trim()).length} moments`]].map(([k, v]) => `<div class="sumr"><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
       <p class="cap" style="margin:0 0 12px">Free while we're in early access. Guests never pay.</p>
       <div id="perr"></div><button class="btn" data-a="create">${id ? "Save changes" : "Create my event"}</button>`;
-    app.innerHTML = `<div class="view">${top}${b}</div>`;
-    if (step === 1) drawPreview();
+    if (id) {
+      const head = `<div class="topbar"><a class="ghost" href="#/host/event/${id}" style="line-height:40px;text-decoration:none">‹ Cancel</a><button class="ghost" data-a="create" style="color:var(--orange);font-weight:700">Save</button></div><p class="h1">Edit event</p><p class="body" style="margin:0 0 16px">Change anything below, then save. Guests see the changes right away.</p>`;
+      const sec = h => `<div class="card" style="padding:16px 14px">${h}</div>`;
+      b = head + sec(s0()) + sec(s1()) + sec(s2()) + `<div id="perr"></div><button class="btn" data-a="create">Save changes</button>`;
+    } else b = [s0, s1, s2, s3][step]();
+    app.innerHTML = `<div class="view">${id ? "" : top}${b}</div>`;
+    if (id || step === 1) drawPreview();
   }
   let pvN = 0;
   async function drawPreview() { const n = ++pvN, c = document.getElementById("pv"); if (!c) return; const tmp = document.createElement("canvas"); await preview(tmp, ev.frame, ev, tryImg); if (n === pvN && document.getElementById("pv")) c.getContext("2d").drawImage(tmp, 0, 0); }
@@ -220,6 +225,7 @@ async function planner(id) {
     save(); rerender(); if (D.a === "next" || D.a === "back") scrollTo(0, 0);
   };
   async function create(btn) {
+    if (!ev.name.trim() || !ev.host_name.trim()) { toast("Add the event name and who's hosting"); return; }
     btn.disabled = true; btn.textContent = id ? "Saving…" : "Creating…";
     const last = lastDay(ev);
     const row = {
@@ -246,11 +252,12 @@ async function manage(id) {
   app.innerHTML = `<div class="view"><p class="center"><span class="spin"></span></p></div>`;
   let { data: ev, error } = await sb.from("events").select("*").eq("id", id).single();
   if (error) throw error;
-  let posts = [], reports = new Set();
+  let posts = [], reports = new Set(), cmCount = {};
   const qr = await QRCode.toDataURL(guestLink(ev), { width: 600, margin: 1, color: { dark: "#303127", light: "#ffffff" } });
   async function load() {
-    const [p, r] = await Promise.all([sb.from("posts").select("*").eq("event_id", id).order("created_at", { ascending: false }), sb.from("reports").select("post_id")]);
-    posts = p.data || []; reports = new Set((r.data || []).map(x => x.post_id)); view();
+    const [p, r, c] = await Promise.all([sb.from("posts").select("*").eq("event_id", id).order("created_at", { ascending: false }), sb.from("reports").select("post_id"), sb.from("comments").select("post_id").eq("event_id", id)]);
+    posts = p.data || []; reports = new Set((r.data || []).map(x => x.post_id));
+    cmCount = {}; (c.data || []).forEach(x => cmCount[x.post_id] = (cmCount[x.post_id] || 0) + 1); view();
   }
   function view() {
     const ph = phase(ev), sent = posts.filter(p => p.to_host).length, feedCount = posts.filter(p => p.in_feed && !p.hidden).length, rep = posts.filter(p => reports.has(p.id) && !p.hidden).length;
@@ -268,8 +275,8 @@ async function manage(id) {
     ${ph === "closed" ? `<div class="card center"><p class="body">The album is closed. Guests can't see it anymore.</p></div>${posts.length ? `<button class="btn2" data-a="dlall">Download everything</button>` : ""}` : ""}
     <a class="btn2" href="#/e/${esc(ev.slug)}">See it as a guest</a><a class="btn2" href="#/host/edit/${ev.id}">Edit the event</a>
     <p class="h2" style="font-size:19px;margin:22px 0 4px">What guests sent</p><p class="cap" style="margin:0 0 10px">${posts.length ? `${posts.length} momentos · ${sent} sent to you${rep ? ` · ${rep} reported` : ""}` : "Nothing yet. New momentos appear here as guests post them."}</p>
-    ${posts.map(p => `<div class="irow${p.hidden ? " hid" : ""}">${p.kind === "video" ? `<video class="th" src="${mediaUrl(p.media_path)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img class="th" src="${mediaUrl(p.media_path)}" alt="" loading="lazy">`}<div><b style="font-size:14px">${esc(p.guest_name)}</b> <span class="cap">${esc(postTime(p, ev))} · ${p.kind}</span>${p.caption ? `<div class="cap" style="color:var(--ink2)">${esc(p.caption)}</div>` : ""}<div>${p.to_host ? '<span class="chip">Sent to you</span>' : ""}${!p.in_feed ? '<span class="chip">Not in feed</span>' : ""}${p.hidden ? '<span class="chip">Hidden</span>' : ""}${reports.has(p.id) ? '<span class="chip r">Reported</span>' : ""}</div></div><div style="display:grid;gap:4px"><a class="lbtn" style="display:grid;place-items:center;text-decoration:none;font-size:13px" href="${mediaUrl(p.media_path)}" target="_blank" rel="noopener">Open</a>${p.in_feed ? `<button class="lbtn" data-hide="${p.id}" style="font-size:13px">${p.hidden ? "Show" : "Hide"}</button>` : ""}</div></div>`).join("")}
-    <p class="cap" style="margin-top:8px">Hide removes a momento from the feed for every guest.</p></div>`;
+    ${posts.map(p => `<div class="irow${p.hidden ? " hid" : ""}">${p.kind === "video" ? `<video class="th" src="${mediaUrl(p.media_path)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img class="th" src="${mediaUrl(p.media_path)}" alt="" loading="lazy">`}<div><b style="font-size:14px">${esc(p.guest_name)}</b> <span class="cap">${esc(postTime(p, ev))} · ${p.kind}</span>${p.caption ? `<div class="cap" style="color:var(--ink2)">${esc(p.caption)}</div>` : ""}<div>${p.to_host ? '<span class="chip">Sent to you</span>' : ""}${!p.in_feed ? '<span class="chip">Not in feed</span>' : ""}${p.hidden ? '<span class="chip">Hidden</span>' : ""}${reports.has(p.id) ? '<span class="chip r">Reported</span>' : ""}${cmCount[p.id] ? `<span class="chip">${cmCount[p.id]} comment${cmCount[p.id] > 1 ? "s" : ""}</span>` : ""}</div></div><div style="display:grid;gap:4px"><a class="lbtn" style="display:grid;place-items:center;text-decoration:none;font-size:13px" href="${mediaUrl(p.media_path)}" target="_blank" rel="noopener">Open</a>${p.in_feed ? `<button class="lbtn" data-hide="${p.id}" style="font-size:13px">${p.hidden ? "Show" : "Hide"}</button>` : ""}</div></div>`).join("")}
+    <p class="cap" style="margin-top:8px">Hide removes a momento from the feed for every guest. To read or delete comments, open <b>See it as a guest</b>: as the host you can delete any comment there.</p></div>`;
   }
   app.onclick = async e => {
     const t = e.target.closest("button"); if (!t) return; const D = t.dataset;
@@ -301,7 +308,7 @@ async function manage(id) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(out); a.download = `${ev.slug}-momentos.zip`; a.click();
     btn.disabled = false; btn.textContent = "Download everything";
   }
-  const ch = sb.channel("host-" + id).on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${id}` }, () => load()).subscribe();
+  const ch = sb.channel("host-" + id).on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${id}` }, () => load()).on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `event_id=eq.${id}` }, () => load()).subscribe();
   onLeave(() => { sb.removeChannel(ch); app.onclick = null; });
   await load();
 }
@@ -314,7 +321,7 @@ async function guestApp(slug) {
   if (!ev) { app.innerHTML = `<div class="view">${BRAND}<p class="h2">We couldn't find that event</p><p class="body">Check the link or scan the QR code again.</p></div>`; return; }
   ev.frame = { ...defaultFrame(), ...ev.frame };
   const nameKey = "mme-name", joinedKey = "mme-joined-" + ev.id;
-  const st = { joined: !!(ls.get(joinedKey, false) && session), tab: "cam", name: ls.get(nameKey, ""), draft: null, posts: [], likes: [], overlayUrl: null, busy: false };
+  const st = { joined: !!(ls.get(joinedKey, false) && session), tab: "cam", name: ls.get(nameKey, ""), draft: null, posts: [], likes: [], comments: [], cmReports: new Set(), open: new Set(), overlayUrl: null, busy: false };
   st.tab = phase(ev) === "live" ? "cam" : "feed";
   const ph = () => phase(ev);
   const mine = p => p.author_id === uid();
@@ -324,6 +331,16 @@ async function guestApp(slug) {
     st.posts = ps || [];
     const ids = st.posts.map(p => p.id);
     st.likes = ids.length ? (await sb.from("likes").select("post_id,user_id").in("post_id", ids)).data || [] : [];
+    st.comments = (await sb.from("comments").select("*").eq("event_id", ev.id).order("created_at", { ascending: true })).data || [];
+    const cids = st.comments.map(c => c.id);
+    st.cmReports = new Set(cids.length ? ((await sb.from("comment_reports").select("comment_id").in("comment_id", cids)).data || []).map(r => r.comment_id) : []);
+  }
+  const amHost = () => ev.host_id === uid();
+  const cmFor = id => st.comments.filter(c => c.post_id === id);
+  function commentsBlock(x) {
+    const list = cmFor(x.id), canWrite = ph() !== "closed";
+    return `<div class="cmts">${list.map(c => `<div class="cm"><p><b>${esc(c.guest_name)}</b> ${esc(c.body)}</p><div class="cmmeta"><span>${esc(postTime(c, ev))}</span>${amHost() && st.cmReports.has(c.id) ? '<span class="chip r">Reported</span>' : ""}${c.author_id === uid() || amHost() ? `<button data-cmdel="${c.id}">Delete</button>` : `<button data-cmrep="${c.id}">${st.cmReports.has(c.id) ? "Reported" : "Report"}</button>`}</div></div>`).join("") || `<p class="cap" style="margin:0 0 6px">No comments yet.</p>`}
+    ${canWrite ? `<form class="cmform" data-cmform="${x.id}"><input class="input" data-cmin="${x.id}" maxlength="300" placeholder="Add a comment as ${esc(st.name || "a guest")}" aria-label="Add a comment" autocomplete="off" enterkeyhint="send"><button class="lbtn" type="submit">Send</button></form>` : ""}</div>`;
   }
   const feedPosts = () => st.posts.filter(p => p.in_feed && !p.hidden);
   const likeCount = id => st.likes.filter(l => l.post_id === id).length;
@@ -364,7 +381,7 @@ async function guestApp(slug) {
     return `<p class="h2" style="margin:4px 0 2px">${p === "album" ? "Event album" : "Event feed"}</p><p class="cap" style="margin:0 0 12px">For guests at ${esc(ev.name)}.</p>
     ${p === "album" ? `<div class="banner"><b>The event is over.</b> No new posts. Save your favorites before the album closes on ${esc(albumText(ev))}.</div>` : ""}
     ${v.length ? v.map(x => `<div class="post"><div class="phead"><span class="av" style="background:${COLORS[x.guest_name.length % COLORS.length]}">${esc(x.guest_name[0] || "?")}</span><div><b>${esc(x.guest_name)}</b><span>${esc(postTime(x, ev))}</span></div></div>${media(x)}${x.caption ? `<p class="capt">${esc(x.caption)}</p>` : ""}
-      <div class="pact"><button data-like="${x.id}" class="${iLike(x.id) ? "liked" : ""}" aria-pressed="${iLike(x.id)}" aria-label="Like">${svg(iLike(x.id) ? I.heart.replace("<path", '<path fill="currentColor"') : I.heart)}${likeCount(x.id)}</button>${x.guests_can_save || mine(x) ? `<button data-dl="${x.id}" style="margin-left:auto">${svg(I.dl)}Save</button>` : `<span class="cap" style="margin-left:auto">Only ${esc(x.guest_name)} can save this</span>`}${mine(x) ? "" : `<button data-report="${x.id}" aria-label="Report">${svg(I.flag)}</button>`}</div></div>`).join("") : `<div class="card center"><p class="h2" style="font-size:18px">No posts yet</p><p class="body">${p === "live" ? "Be the first to capture the event." : "Nothing was posted to the feed."}</p></div>`}`;
+      <div class="pact"><button data-cm="${x.id}" aria-expanded="${st.open.has(x.id)}" aria-label="Comments">${svg(I.chat)}${cmFor(x.id).length}</button><button data-like="${x.id}" class="${iLike(x.id) ? "liked" : ""}" aria-pressed="${iLike(x.id)}" aria-label="Like">${svg(iLike(x.id) ? I.heart.replace("<path", '<path fill="currentColor"') : I.heart)}${likeCount(x.id)}</button>${x.guests_can_save || mine(x) ? `<button data-dl="${x.id}" style="margin-left:auto">${svg(I.dl)}Save</button>` : `<span class="cap" style="margin-left:auto">Only ${esc(x.guest_name)} can save this</span>`}${mine(x) ? "" : `<button data-report="${x.id}" aria-label="Report">${svg(I.flag)}</button>`}</div>${st.open.has(x.id) ? commentsBlock(x) : (() => { const l = cmFor(x.id); return l.length ? `<button class="cmpeek" data-cm="${x.id}"><b>${esc(l[l.length - 1].guest_name)}</b> ${esc(l[l.length - 1].body)}${l.length > 1 ? ` <span>· View all ${l.length}</span>` : ""}</button>` : ""; })()}</div>`).join("") : `<div class="card center"><p class="h2" style="font-size:18px">No posts yet</p><p class="body">${p === "live" ? "Be the first to capture the event." : "Nothing was posted to the feed."}</p></div>`}`;
   }
   function mineView() {
     const m = st.posts.filter(mine);
@@ -456,6 +473,18 @@ async function guestApp(slug) {
     st.draft = d; view(); scrollTo(0, 0);
   };
   app.oninput = e => { if (e.target.id === "caption" && st.draft) st.draft.caption = e.target.value; };
+  app.onsubmit = async e => {
+    const f = e.target.closest("[data-cmform]"); if (!f) return; e.preventDefault();
+    const inp = f.querySelector("input"), body = inp.value.trim(), postId = f.dataset.cmform;
+    if (!body) return;
+    inp.disabled = true;
+    const { data, error } = await sb.from("comments").insert({ post_id: postId, event_id: ev.id, guest_name: st.name || "Guest", body }).select().single();
+    inp.disabled = false;
+    if (error) return toast(error.message?.includes("row-level") ? "Comments are closed for this momento" : errMsg(error));
+    if (!st.comments.some(c => c.id === data.id)) st.comments.push(data);
+    st.pending = false; rerender();
+    document.querySelector(`[data-cmin="${postId}"]`)?.focus({ preventScroll: true });
+  };
   app.onclick = async e => {
     const t = e.target.closest("button"); if (!t || t.disabled) return; const D = t.dataset;
     if (D.tab) { st.tab = D.tab; view(); scrollTo(0, 0); return; }
@@ -464,6 +493,18 @@ async function guestApp(slug) {
     if (D.t) { st.draft.caption = document.getElementById("caption")?.value || ""; st.draft[D.t] = !st.draft[D.t]; return rerender(); }
     if (D.a === "post") return post();
     if (D.a === "savedraft") return saveDraft();
+    if (D.cm) { st.open.has(D.cm) ? st.open.delete(D.cm) : st.open.add(D.cm); rerender(); if (st.open.has(D.cm)) document.querySelector(`[data-cmin="${D.cm}"]`)?.focus({ preventScroll: true }); return; }
+    if (D.cmdel) {
+      const s2 = sheet(`<p class="h2" style="font-size:20px">Delete this comment?</p><p class="body" style="margin:8px 0 14px">This can't be undone.</p><button class="btn" id="yes">Delete</button><button class="btn2" data-close>Cancel</button>`);
+      s2.querySelector("#yes").onclick = async () => { closeSheet(); const { error } = await sb.from("comments").delete().eq("id", D.cmdel); if (error) return toast(errMsg(error)); st.comments = st.comments.filter(c => c.id !== D.cmdel); rerender(); toast("Comment deleted"); };
+      return;
+    }
+    if (D.cmrep) {
+      if (st.cmReports.has(D.cmrep)) return;
+      const { error } = await sb.from("comment_reports").insert({ comment_id: D.cmrep });
+      if (error && error.code !== "23505") return toast(errMsg(error));
+      st.cmReports.add(D.cmrep); rerender(); toast(`Thanks. ${ev.host_name} will take a look.`); return;
+    }
     if (D.like) {
       const liked = iLike(D.like);
       const { error } = liked ? await sb.from("likes").delete().eq("post_id", D.like).eq("user_id", uid()) : await sb.from("likes").insert({ post_id: D.like });
@@ -487,12 +528,22 @@ async function guestApp(slug) {
   let ch = null;
   function subscribe() {
     if (ch) return;
-    ch = sb.channel("guest-" + ev.id).on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${ev.id}` }, async () => { await load(); if (!st.draft && (st.tab === "feed" || st.tab === "time" || st.tab === "mine")) rerender(); }).subscribe();
+    const refresh = async () => {
+      await load();
+      if (st.draft || !(st.tab === "feed" || st.tab === "time" || st.tab === "mine")) return;
+      const typing = document.activeElement?.dataset?.cmin && document.activeElement.value;
+      if (typing) { st.pending = true; return; }
+      rerender();
+    };
+    ch = sb.channel("guest-" + ev.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${ev.id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `event_id=eq.${ev.id}` }, refresh)
+      .subscribe();
   }
   // the phase can change while the page is open (frame retires at its time)
   let lastPh = ph();
   const tick = setInterval(() => { const p = ph(); if (p !== lastPh) { lastPh = p; if (p !== "live") st.draft = null; if (st.tab === "cam" && p !== "live") st.tab = "feed"; view(); } }, 30000);
-  onLeave(() => { clearInterval(tick); ch && sb.removeChannel(ch); app.onclick = app.onchange = app.oninput = null; });
+  onLeave(() => { clearInterval(tick); ch && sb.removeChannel(ch); app.onclick = app.onchange = app.oninput = app.onsubmit = null; });
   if (st.joined) { await load(); subscribe(); }
   view();
 }

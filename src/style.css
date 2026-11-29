@@ -100,3 +100,10 @@ body{background:linear-gradient(#F4EBD4,#E3DCC0 56%,#C8C8A5) fixed}
 .spin{display:inline-block;width:22px;height:22px;border:3px solid #0002;border-top-color:var(--violet);border-radius:50%;animation:sp 1s linear infinite;vertical-align:middle}
 @keyframes sp{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}.spin{animation-duration:3s}}
+.cmts{margin:6px 0 0;padding:10px 12px 4px;background:var(--cream);border:1px solid #E7E0C8;border-radius:14px}
+.cm{padding:4px 0 6px;border-bottom:1px solid #F0EAD6}.cm:last-of-type{border-bottom:0}
+.cm p{margin:0;font-size:14px;overflow-wrap:anywhere}.cm b{font-weight:700}
+.cmmeta{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--mute)}
+.cmmeta button{border:0;background:none;color:var(--olive);font-size:12px;font-weight:600;padding:4px 0;min-height:32px}
+.cmform{display:flex;gap:8px;align-items:center;margin:6px 0 8px}.cmform .input{margin:0;height:44px}
+.cmpeek{display:block;width:100%;text-align:left;border:0;background:none;padding:2px 2px 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}.cmpeek span{color:var(--mute)}
