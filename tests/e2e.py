@@ -118,8 +118,8 @@ with sync_playwright() as pw:
     hc = b.new_context(**mobile)
     hc.add_init_script(f"localStorage.setItem('sb-mock-auth-token', {json.dumps(json.dumps(session(HOST, False, 'corinne@example.com')))})")
     h = wire(hc, "host")
-    h.goto(APP); h.wait_for_selector("text=Go to my events"); shot(h, "01-home")
-    h.click("text=Go to my events"); h.wait_for_selector("text=Plan a new event"); shot(h, "02-my-events")
+    h.goto(APP); h.wait_for_selector("text=Plan an event"); h.wait_for_timeout(500); shot(h, "01-home")
+    h.click("a.act.v"); h.wait_for_selector("text=Plan a new event"); shot(h, "02-my-events")
     h.click("text=Plan a new event")
     h.fill("#p-name", "Maya & Leo's Engagement"); h.fill("#p-host", "Maya & Leo")
     h.click("text=Next: design the frame"); h.wait_for_timeout(1200); shot(h, "03-frame")
@@ -136,7 +136,7 @@ with sync_playwright() as pw:
     gc = b.new_context(**mobile)
     g = wire(gc, "guest")
     g.goto(link); g.wait_for_selector("text=Join the event"); g.wait_for_timeout(800); shot(g, "07-join")
-    g.fill("#gname", "Priya"); g.click("text=Join the event"); g.wait_for_selector("text=Take a photo or video"); g.wait_for_timeout(600); shot(g, "08-capture")
+    g.fill("#gname", "Priya"); g.click("text=Join the event"); g.wait_for_selector("text=Add from your camera roll"); g.wait_for_timeout(600); shot(g, "08-capture")
     g.set_input_files("input[data-up=draft][capture]", "/tmp/test.jpg"); g.wait_for_selector("text=Add a caption", timeout=2000) if False else g.wait_for_selector("#caption")
     g.fill("#caption", "Here we go!"); shot(g, "09-photo-draft")
     g.click("button[data-a=post]"); g.wait_for_selector("text=Event feed"); g.wait_for_timeout(800); shot(g, "10-feed")
@@ -153,7 +153,7 @@ with sync_playwright() as pw:
 
     # second guest reports
     g2c = b.new_context(**mobile); g2 = wire(g2c, "guest2")
-    g2.goto(link); g2.fill("#gname", "Sam"); g2.click("text=Join the event"); g2.wait_for_selector("text=Take a photo or video")
+    g2.goto(link); g2.fill("#gname", "Sam"); g2.click("text=Join the event"); g2.wait_for_selector("text=Add from your camera roll")
     g2.click("[data-tab=feed]"); g2.wait_for_selector("[data-report]"); g2.click("[data-report]"); g2.click("#yes"); g2.wait_for_timeout(400)
     print("reports:", len(DB["reports"]))
 

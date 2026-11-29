@@ -15,9 +15,9 @@ const app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const I = { mine: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0114 0v1"/>', cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', feed: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="10" height="8"/><path d="M7 17h7"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', dl: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>' };
+const I = { mine: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0114 0v1"/>', cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', feed: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7" y="6" width="10" height="8"/><path d="M7 17h7"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', dl: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', up: '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>' };
 const COLORS = ["#D84C9A", "#8A6DC7", "#D2762E", "#3A9AB3", "#5E8C4A", "#B9874A"];
-const BRAND = `<div class="brand"><i></i>Momentary Momentos Events</div>`;
+const BRAND = `<div class="brand"><img src="./logo.png" alt=""><b>MOMENTARY MOMENTOS</b><em>EVENTS</em><i>Little moments. Big meaning.</i></div>`;
 
 let session = null;
 const uid = () => session?.user?.id || null;
@@ -79,8 +79,9 @@ function setupScreen() {
 // ───────────── home & sign in ─────────────
 function home() {
   app.innerHTML = `<div class="view">${BRAND}
-  <div class="cover" style="margin-top:0;border-radius:20px;margin:0 0 18px"><span class="badge">For hosts</span><h2>Your guests' photos, in your frame</h2><p>Guests scan a QR code, shoot photos and 10-second videos in a frame you design, and everything collects in one live feed. No app to download.</p></div>
-  <a class="btn" href="#/host">${isHost() ? "Go to my events" : "Plan an event"}</a>
+  <div class="cover"><span class="badge">For hosts</span><h2>Your guests' momentos, in your frame</h2><p>Guests scan a QR code, shoot photos and 10-second videos in a frame you design, and everything collects in one live feed. No app to download.</p></div>
+  <a class="act" href="#/host/new"><span class="ico">${svg(I.cam)}</span><span><b>Plan an event</b><span class="s">Design the frame, get your QR code</span></span><span class="chev">›</span></a>
+  <a class="act v" href="#/host"><span class="ico">${svg(I.feed)}</span><span><b>My events</b><span class="s">${isHost() ? "See what guests are sharing" : "Sign in to see your events"}</span></span><span class="chev">›</span></a>
   <p class="cap center" style="margin-top:14px">Got a QR code from a host? Just scan it with your camera.</p></div>`;
 }
 
@@ -252,14 +253,15 @@ async function manage(id) {
     posts = p.data || []; reports = new Set((r.data || []).map(x => x.post_id)); view();
   }
   function view() {
-    const ph = phase(ev), sent = posts.filter(p => p.to_host).length, rep = posts.filter(p => reports.has(p.id) && !p.hidden).length;
+    const ph = phase(ev), sent = posts.filter(p => p.to_host).length, feedCount = posts.filter(p => p.in_feed && !p.hidden).length, rep = posts.filter(p => reports.has(p.id) && !p.hidden).length;
     app.innerHTML = `<div class="view"><div class="topbar"><a class="ghost" href="#/host" style="line-height:40px;text-decoration:none">‹ My events</a></div>
     <div class="cover"><span class="badge">${{ live: "Live now", album: "Album open", closed: "Closed" }[ph]}</span><h2>${esc(ev.name)}</h2><p>${esc(whenT(ev))}</p></div>
     ${isNew ? `<p class="h2 center">You're all set!</p><p class="body center" style="margin:4px 0 6px">Print this or show it on a screen at the door.</p>` : `<p class="lab2 center">QR code for the door</p>`}
     <img class="qr" src="${qr}" alt="QR code that opens the event">
     <p class="cap center" style="overflow-wrap:anywhere;margin:0 0 10px">${esc(guestLink(ev))}</p>
     <div class="two" style="align-items:stretch"><button class="btn" data-a="copy">Copy invite link</button><a class="btn2" style="margin:0" href="${qr}" download="${esc(ev.slug)}-qr.png">Download QR</a></div>
-    <div class="card" style="margin-top:16px"><div class="sumr"><span>Momentos</span><b>${posts.length}</b></div><div class="sumr"><span>Sent to you</span><b>${sent}</b></div><div class="sumr" style="border:0"><span>${ph === "live" ? "Capture closes" : "Album open until"}</span><b>${esc(ph === "live" ? closesText(ev) : albumText(ev))}</b></div></div>
+    <div class="stats" style="margin-top:14px"><div><b>${posts.length}</b><span>MOMENTOS</span></div><hr><div><b style="color:#8B63C9">${sent}</b><span>SENT TO YOU</span></div><hr><div><b style="color:#3A9AB3">${reports.size ? rep : feedCount}</b><span>${reports.size ? "REPORTED" : "IN THE FEED"}</span></div></div>
+    <div class="card" style="padding:10px 14px"><div class="sumr" style="border:0;padding:4px 0"><span>${ph === "live" ? "Capture closes" : "Album open until"}</span><b>${esc(ph === "live" ? closesText(ev) : albumText(ev))}</b></div></div>
     ${ph === "live" ? `<button class="btn" data-a="end">End the event now</button><p class="cap" style="margin:6px 2px 12px">Retires the frame and turns the feed into an album. Happens on its own at ${esc(closesText(ev))}.</p>` : ""}
     ${posts.length && ph !== "closed" ? `<button class="${ph === "live" ? "btn2" : "btn"}" data-a="dlall">Download everything</button>` : ""}
     ${ph === "album" ? `<button class="ghost" style="width:100%;margin-top:6px" data-a="close">Close the album now</button>` : ""}
@@ -330,7 +332,7 @@ async function guestApp(slug) {
 
   function joinView() {
     const p = ph(), over = p !== "live";
-    return `<div class="view"><div class="cover"><span class="badge">${over ? "The event album" : "You're invited to capture"}</span><h2>${esc(ev.name)}</h2><p>${esc(whenT(ev))} · hosted by ${esc(ev.host_name)}</p></div>
+    return `<div class="view">${BRAND}<div class="cover"><span class="badge">${over ? "The event album" : "You're invited to capture"}</span><h2>${esc(ev.name)}</h2><p>${esc(whenT(ev))} · hosted by ${esc(ev.host_name)}</p></div>
     ${p === "closed" ? `<div class="card center"><p class="h2" style="font-size:19px">This album has closed</p><p class="body">Momentos guests saved to their phones are still theirs.</p></div>` : `
     <p class="body" style="margin-bottom:14px">${over ? `The event is over. See everyone's momentos and save your favorites until ${esc(albumText(ev))}.` : `Take photos and 10-second videos in the event frame. Keep them, send them to ${esc(ev.host_name)}, and see everyone's on the event feed.`}</p>
     <div style="max-width:220px;margin:0 auto 16px;transform:rotate(-2deg)"><canvas class="framepic" id="pv" width="540" height="672" aria-label="The event frame"></canvas></div>
@@ -343,8 +345,8 @@ async function guestApp(slug) {
     if (ph() !== "live") return `<p class="h2" style="margin:4px 0 8px">Capture</p><div class="card center"><p class="h2" style="font-size:19px">This frame is retired</p><p class="body">Capturing closed ${esc(closesText(ev))}. Every momento already taken keeps the frame.</p></div><button class="btn2" data-tab="feed">See the album</button>`;
     if (!d) return `<p class="h2" style="margin:4px 0 4px">Capture</p><p class="body" style="margin-bottom:12px">Hi ${esc(st.name || "there")}! Everything you take is framed for ${esc(ev.name)}.</p>
       <div style="max-width:250px;margin:0 auto 16px"><canvas class="framepic" id="pv" width="540" height="672" aria-label="The event frame"></canvas></div>
-      <label class="btn pick">Take a photo or video<input type="file" accept="image/*,video/*" capture="environment" data-up="draft"></label>
-      <label class="btn2 pick">Choose from my phone<input type="file" accept="image/*,video/*" data-up="draft"></label>
+      <label class="act"><span class="ico">${svg(I.cam)}</span><span><b>Capture</b><span class="s">Take a photo or a 10-second video</span></span><span class="chev">›</span><input type="file" accept="image/*,video/*" capture="environment" data-up="draft" aria-label="Take a photo or video"></label>
+      <label class="act c"><span class="ico">${svg(I.up)}</span><span><b>Upload</b><span class="s">Add from your camera roll</span></span><span class="chev">›</span><input type="file" accept="image/*,video/*" data-up="draft" aria-label="Choose from my phone"></label>
       <p class="cap center" style="margin-top:10px">Videos keep their first 10 seconds. You can capture until ${esc(closesText(ev))}.</p>`;
     return `<button class="ghost" data-a="retake" ${st.busy ? "disabled" : ""}>‹ Retake</button>
       <div style="margin:4px 6px 14px">${d.kind === "photo" ? `<img class="framepic" src="${d.previewUrl}" alt="Your framed photo">` : `<div class="vwrap"><video src="${d.rawUrl}" playsinline muted loop autoplay></video>${st.overlayUrl ? `<img src="${st.overlayUrl}" alt="">` : ""}</div><p class="cap center" style="margin:6px 0 0">Your video gets the frame when you post or save it.</p>`}</div>

@@ -3,8 +3,8 @@
 
 export const W = 1080, H = 1344, M = 60, S = W - 2 * M; // photo window: M,M,S,S
 
-export const SWATCH = [["#F7E3EC","#7A2E55"],["#FFF8EC","#7A5A12"],["#E3E8D3","#4C5C38"],["#E5F3F4","#1F5F70"],["#2E2440","#F3E3B5"],["#FFFDF7","#303127"]];
-export const PATTERNS = { none: "Plain", dots: "Dots", stripes: "Stripes", checks: "Checks" };
+export const SWATCH = [["#FFFDF7","#303127"],["#F7E3EC","#7A2E55"],["#F6F0DF","#5D6049"],["#E3E8D3","#4C5C38"],["#E5F3F4","#1F5F70"],["#EEE8F2","#6652A0"],["#2E2440","#F3E3B5"]];
+export const PATTERNS = { none: "Plain", stripes: "Stripes", checks: "Checks" };
 export const FONTS = {
   fraunces: ["Elegant", "italic 500 16px Fraunces, serif"],
   playfair: ["Classic", "700 17px 'Playfair Display', serif"],
@@ -18,19 +18,18 @@ export const FONTS = {
   elite: ["Typewriter", "400 16px 'Special Elite', monospace"],
 };
 export const INKS = ["#303127","#FFFDF7","#7A2E55","#C24E8A","#7A5A12","#4C5C38","#1F5F70","#6652A0"];
-export const READY = { custom: "Design my own", confetti: "Gold confetti", garden: "Garden party", classic: "Classic MoMo" };
+export const READY = { custom: "Design my own", classic: "Classic MoMo", garden: "Garden party" };
 
 export const fontAt = (css, k) => css.replace(/(\d+)px/, (_, n) => Math.round(n * k) + "px");
 
 export function defaultFrame() {
-  return { style: "custom", bg: 0, pattern: "dots", font: "caveat", ink: "", title: null, line2: "", dateText: null, img: null };
+  return { style: "custom", bg: 0, pattern: "none", font: "caveat", ink: "", title: null, line2: "", dateText: null, img: null };
 }
 
 export const fmtDate = d => { const x = new Date(d + "T12:00"); return isNaN(x) ? "" : x.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 
 // the three wording rows: [title, extra line, date]
 export function wording(fr, ev) {
-  if (fr.style === "classic") return ["Momentary Momentos", "", fmtDate(ev.start_date)];
   if (fr.style !== "custom") return [ev.name, "", fmtDate(ev.start_date)];
   return [fr.title == null ? ev.name : fr.title, fr.line2 || "", fr.dateText == null ? fmtDate(ev.start_date) : fr.dateText];
 }
@@ -65,21 +64,17 @@ export async function makeOverlay(fr, ev) {
   const art = fr.style === "custom" && fr.img ? await loadImg(fr.img) : null;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d");
-  const cu = fr.style === "custom";
+  if (fr.style === "confetti") fr = { ...fr, style: "classic" };   // retired frame
+  const cu = fr.style === "custom", pattern = fr.pattern === "dots" ? "none" : fr.pattern;
   const [cbg, cink] = SWATCH[fr.bg] || SWATCH[0];
-  x.fillStyle = cu ? cbg : fr.style === "confetti" ? "#FFF8EC" : fr.style === "garden" ? "#E3E8D3" : "#FFFDF7";
+  x.fillStyle = cu ? cbg : fr.style === "garden" ? "#E3E8D3" : "#FFFDF7";
   x.fillRect(0, 0, W, H);
   if (art) cover(x, art, 0, 0, W, H);
-  else if (fr.style === "confetti" || (cu && fr.pattern === "dots")) {
-    for (let yy = 0; yy < H; yy += 48) for (let xx = 0; xx < W + 48; xx += 48) {
-      x.fillStyle = cu ? cink + "88" : (xx + yy) % 96 ? "#E58BB8" : "#D9A93A";
-      x.beginPath(); x.arc(xx + (yy % 96 ? 24 : 0), yy, 4, 0, 7); x.fill();
-    }
-  } else if (cu && fr.pattern === "stripes") {
-    x.strokeStyle = cink + "33"; x.lineWidth = 10;
+  else if (cu && pattern === "stripes") {
+    x.strokeStyle = cink + "22"; x.lineWidth = 10;
     for (let k = -H; k < W; k += 40) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + H, H); x.stroke(); }
-  } else if (cu && fr.pattern === "checks") {
-    x.fillStyle = cink + "1c";
+  } else if (cu && pattern === "checks") {
+    x.fillStyle = cink + "14";
     for (let yy = 0; yy < H; yy += 60) for (let xx = 0; xx < W; xx += 60) if (((xx + yy) / 60) % 2 === 0) x.fillRect(xx, yy, 30, 30), x.fillRect(xx + 30, yy + 30, 30, 30);
   }
   if (fr.style === "garden") {
@@ -90,18 +85,24 @@ export async function makeOverlay(fr, ev) {
     }
   }
   // wording strip
-  const ink = cu ? (fr.ink || cink) : fr.style === "confetti" ? "#7A5A12" : fr.style === "garden" ? "#4C5C38" : "#303127";
+  const classic = fr.style === "classic";
+  const ink = cu ? (fr.ink || cink) : fr.style === "garden" ? "#4C5C38" : "#303127";
   const [t1, t2, t3] = wording(fr, ev);
   x.fillStyle = ink; x.textBaseline = "alphabetic";
   let y = M + S + 92;
   if (t1) {
-    x.font = cu ? fontAt((FONTS[fr.font] || FONTS.fraunces)[1], 3.2) : "italic 500 52px Fraunces, serif";
-    x.fillText(t1, M, y, S); y += 50;
+    x.font = cu ? fontAt((FONTS[fr.font] || FONTS.fraunces)[1], 3.2) : classic ? "700 54px 'Work Sans', sans-serif" : "italic 500 52px Fraunces, serif";
+    x.fillText(t1, M + 6, y, S - 12); y += 50;
   } else y -= 8;
-  x.globalAlpha = .85; x.font = "600 30px 'Work Sans', sans-serif";
-  for (const t of [t2, t3]) if (t) { x.fillText(t, M, y, S); y += 46; }
+  x.globalAlpha = cu ? .85 : 1; x.font = classic ? "500 32px 'Work Sans', sans-serif" : "600 30px 'Work Sans', sans-serif";
+  if (classic) x.fillStyle = "#85816E";
+  for (const t of [t2, t3]) if (t) { x.fillText(t, M + 6, y, S - 12); y += 46; }
   x.globalAlpha = 1;
   x.clearRect(M, M, S, S); // the window
+  // soft inner shadow so the photo sits in the frame like a print (same as the MoMo app's frames)
+  x.lineWidth = 1;
+  for (let i = 0; i < 14; i++) { const f = 1 - i / 14; x.strokeStyle = `rgba(48,49,39,${0.2 * f * f})`; x.strokeRect(M + i + .5, M + i + .5, S - 2 * i - 1, S - 2 * i - 1); }
+  for (let i = 0; i < 10; i++) { const f = 1 - i / 10; x.strokeStyle = `rgba(48,49,39,${0.12 * f * f})`; x.beginPath(); x.moveTo(M, M + i + .5); x.lineTo(M + S, M + i + .5); x.stroke(); }
   return c;
 }
 
