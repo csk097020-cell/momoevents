@@ -349,7 +349,7 @@ async function guestApp(slug) {
       <label class="act c"><span class="ico">${svg(I.up)}</span><span><b>Upload</b><span class="s">Add from your camera roll</span></span><span class="chev">›</span><input type="file" accept="image/*,video/*" data-up="draft" aria-label="Choose from my phone"></label>
       <p class="cap center" style="margin-top:10px">Videos keep their first 10 seconds. You can capture until ${esc(closesText(ev))}.</p>`;
     return `<button class="ghost" data-a="retake" ${st.busy ? "disabled" : ""}>‹ Retake</button>
-      <div style="margin:4px 6px 14px">${d.kind === "photo" ? `<img class="framepic" src="${d.previewUrl}" alt="Your framed photo">` : `<div class="vwrap"><video src="${d.rawUrl}" playsinline muted loop autoplay></video>${st.overlayUrl ? `<img src="${st.overlayUrl}" alt="">` : ""}</div><p class="cap center" style="margin:6px 0 0">Your video gets the frame when you post or save it.</p>`}</div>
+      <div style="margin:4px 6px 14px">${d.kind === "photo" ? `<img class="framepic" src="${d.previewUrl}" alt="Your framed photo">` : `<div class="vwrap"><video id="draftvid" src="${d.rawUrl}" playsinline muted loop autoplay></video>${st.overlayUrl ? `<img src="${st.overlayUrl}" alt="">` : ""}</div><p class="cap center" style="margin:6px 0 0">${d.long ? "Only the first 10 seconds are kept. " : ""}Your video gets the frame when you post or save it.</p>`}</div>
       <div id="prog"></div>
       <input class="input" id="caption" placeholder="Add a caption (optional)" value="${esc(d.caption)}" maxlength="120">
       <div class="tog"><span>Post to the event feed</span><button class="sw ${d.feed ? "on" : ""}" data-t="feed" role="switch" aria-checked="${d.feed}" aria-label="Post to the event feed"><i></i></button></div>
@@ -386,6 +386,12 @@ async function guestApp(slug) {
     app.innerHTML = `<div class="view tabbed">${body}</div><nav class="tabbar">${[["cam", "Capture"], ["feed", ph() === "live" ? "Feed" : "Album"], ["mine", "Mine"], ["time", "Timeline"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-tab="${k}" aria-current="${st.tab === k}">${svg(I[k])}${l}</button>`).join("")}</nav>`;
     if (st.keepY) scrollTo(0, y); st.keepY = false;
     drawPv();
+    // preview only the part that will be kept: the first 10 seconds, on repeat
+    const dv = document.getElementById("draftvid");
+    if (dv) {
+      dv.addEventListener("loadedmetadata", () => { if (st.draft && dv.duration > 10.5 && !st.draft.long) { st.draft.long = true; rerender(); } });
+      dv.addEventListener("timeupdate", () => { if (dv.currentTime >= 10) dv.currentTime = 0; });
+    }
   }
   function drawPv() { const c = document.getElementById("pv"); if (c) preview(c, ev.frame, ev); }
   const rerender = () => { st.keepY = true; view(); };
