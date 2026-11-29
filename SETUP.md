@@ -19,15 +19,8 @@ Use a **new project** in your Supabase organization, separate from the MoMo app'
 
 ## 2. GitHub (where the app is published)
 
-In the `momoevents` repo:
-
-1. **Settings → Pages →** under *Build and deployment*, set **Source** to **GitHub Actions**.
-2. **Settings → Secrets and variables → Actions → Variables** tab → **New repository variable**. Add two:
-   - `VITE_SUPABASE_URL` = your Project URL
-   - `VITE_SUPABASE_ANON_KEY` = the anon / publishable key
-3. **Actions** tab → **Publish the app** → **Run workflow**. After about a minute, the app is live at the link above.
-
-Until both variables are added, the publish step is simply skipped, so you won't get any failed-build emails.
+The Supabase URL and publishable key are already in `src/main.js`.
+In the `momoevents` repo, go to **Settings → Pages**, and under *Build and deployment* set **Source** to **GitHub Actions**. After that, every change pushed to `main` publishes itself within a minute or two.
 
 ## Good to know
 

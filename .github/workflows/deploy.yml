@@ -1,7 +1,6 @@
 name: Publish the app
 # Builds the app and publishes it to GitHub Pages.
-# It stays switched off (skipped, no failure emails) until the two repository
-# variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are added. See SETUP.md.
+# Needs Settings → Pages → Source set to "GitHub Actions".
 on:
   push:
     branches: [main]
@@ -15,7 +14,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   publish:
-    if: ${{ vars.VITE_SUPABASE_URL != '' && vars.VITE_SUPABASE_ANON_KEY != '' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -28,9 +26,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

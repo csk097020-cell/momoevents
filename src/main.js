@@ -6,7 +6,10 @@ import { framePhoto, frameVideo, canFrameVideo, saveToPhone } from "./capture.js
 
 // ───────────── setup ─────────────
 const hadCode = location.search.includes("code=");
-const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// The project URL and publishable key are public by design (they ship in every visitor's browser).
+// Security comes from the database rules in supabase/setup.sql. Never put a secret / service_role key here.
+const URL_ = import.meta.env.VITE_SUPABASE_URL || "https://hlcitpnpasjtwiplymiq.supabase.co";
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "sb_publishable_072R8CzvIMKbVOaAGg-84A_TILyOdZ7";
 const sb = URL_ && KEY ? createClient(URL_, KEY, { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true } }) : null;
 const app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
