@@ -95,6 +95,8 @@ function authErr(e) {
   if (/invalid login credentials/i.test(m)) return "That email and password don't match. If you used to sign in with an emailed link, tap <b>Forgot your password?</b> to set one.";
   if (/already (registered|exists)/i.test(m)) return "There's already an account with this email. Sign in instead.";
   if (/not confirmed/i.test(m)) return "Confirm your email first. Open the link we sent when you made your account.";
+  if (/load failed|failed to fetch|networkerror|network request|fetch/i.test(m) || e?.name === "AuthRetryableFetchError") return "We couldn't reach the server. Check your connection and try again.";
+  if (/sending.*email|email.*send/i.test(m)) return "We couldn't send the confirmation email just now. Wait a few minutes and try again.";
   if (/rate limit|too many|security purposes/i.test(m)) return "Too many tries in a short time. Wait a few minutes and try again.";
   if (/password/i.test(m) && /(at least|characters|weak|short)/i.test(m)) return "Use a password with at least 8 characters.";
   return esc(m || "Something went wrong. Try again.");
@@ -141,7 +143,14 @@ function signIn() {
         if (error) { done(); return show(authErr(error)); }
         ls.set("mme-has-account", true); session = (await sb.auth.getSession()).data.session; goBack();
       } else if (mode === "up") {
-        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: BASE() } });
+        let { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: BASE() } });
+        // If the connection dropped (often while Supabase sends a confirmation email), the account may exist anyway.
+        if (error && (error.name === "AuthRetryableFetchError" || /load failed|failed to fetch|network/i.test(error.message || ""))) {
+          await new Promise(r => setTimeout(r, 1500));
+          const tryIn = await sb.auth.signInWithPassword({ email, password: pw });
+          if (!tryIn.error) { ls.set("mme-has-account", true); session = tryIn.data.session; toast("Your account is ready"); return goBack(); }
+          if (/not confirmed/i.test(tryIn.error.message || "")) { done(); ls.set("mme-has-account", true); return show(`<b>Your account is made.</b> Check your email for a link to confirm it (in Gmail, tap the <b>•••</b> if you don't see the link). Then come back and sign in.`, true); }
+        }
         if (error) { done(); if (/already/i.test(error.message)) { mode = "in"; return draw(`<div class="banner err" style="margin:0 0 12px">${authErr(error)}</div>`); } return show(authErr(error)); }
         ls.set("mme-has-account", true);
         if (data.session) { session = data.session; toast("Your account is ready"); return goBack(); }
