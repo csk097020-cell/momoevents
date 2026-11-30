@@ -61,6 +61,7 @@ async function route() {
   try {
     if (a === "e" && b) return await guestApp(decodeURIComponent(b));
     if (a === "signin") return signIn();
+    if (a === "reset") return resetPassword();
     if (a === "host") {
       if (!isHost()) { ls.set("mme-return", location.hash); location.hash = "#/signin"; return; }
       if (b === "new") return planner(null);
@@ -85,17 +86,96 @@ function home() {
   <p class="cap center" style="margin-top:14px">Got a QR code from a host? Just scan it with your camera.</p></div>`;
 }
 
+// A note shown on the sign-in screen, e.g. when an emailed link didn't work in this browser.
+let authNote = "";
+const BASE = () => location.origin + location.pathname;
+const goBack = () => { const back = ls.get("mme-return", "#/host"); try { localStorage.removeItem("mme-return"); } catch (e) {} location.hash = back; };
+function authErr(e) {
+  const m = String(e?.message || e?.error_description || "");
+  if (/invalid login credentials/i.test(m)) return "That email and password don't match. If you used to sign in with an emailed link, tap <b>Forgot your password?</b> to set one.";
+  if (/already (registered|exists)/i.test(m)) return "There's already an account with this email. Sign in instead.";
+  if (/not confirmed/i.test(m)) return "Confirm your email first. Open the link we sent when you made your account.";
+  if (/rate limit|too many|security purposes/i.test(m)) return "Too many tries in a short time. Wait a few minutes and try again.";
+  if (/password/i.test(m) && /(at least|characters|weak|short)/i.test(m)) return "Use a password with at least 8 characters.";
+  return esc(m || "Something went wrong. Try again.");
+}
+
 function signIn() {
-  if (isHost()) { location.hash = ls.get("mme-return", "#/host"); return; }
-  app.innerHTML = `<div class="view">${BRAND}<p class="h2">Sign in to host</p><p class="body" style="margin:6px 0 14px">We'll email you a sign-in link. No password needed.</p>
-  <form id="f"><label class="lab2" for="em">Email</label><input class="input" id="em" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn" id="go">Email me a link</button></form>
-  <div id="msg"></div><a class="ghost" href="#/" style="display:inline-block;margin-top:10px">‹ Back</a></div>`;
+  if (isHost()) { goBack(); return; }
+  let mode = ls.get("mme-has-account", false) ? "in" : "up"; // "in" | "up" | "forgot"
+  let email = "";
+  const note = authNote; authNote = "";
+  const draw = (msg = "") => {
+    const up = mode === "up", fg = mode === "forgot";
+    app.innerHTML = `<div class="view">${BRAND}
+    <p class="h2">${fg ? "Reset your password" : up ? "Create your host account" : "Welcome back"}</p>
+    <p class="body" style="margin:6px 0 12px">${fg ? "We'll email you a link to choose a new password." : up ? "All your events, frames and guests' momentos stay saved to your account. Guests never need one." : "Sign in to see your events."}</p>
+    ${fg ? "" : `<div class="chips" role="tablist"><button type="button" role="tab" class="${up ? "on" : ""}" aria-selected="${up}" data-m="up">Create account</button><button type="button" role="tab" class="${up ? "" : "on"}" aria-selected="${!up}" data-m="in">Sign in</button></div>`}
+    ${note && !msg ? `<div class="banner err">${note}</div>` : ""}
+    <form id="f" novalidate>
+      <label class="lab2" for="em">Email</label><input class="input" id="em" type="email" autocomplete="${up ? "email" : "username"}" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" value="${esc(email)}">
+      ${fg ? "" : `<label class="lab2" for="pw">Password</label><div class="pwrow"><input class="input" id="pw" type="password" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "At least 8 characters" : "Your password"}"><button type="button" class="ghost" id="eye" aria-label="Show password">Show</button></div>`}
+      <div id="msg">${msg}</div>
+      <button class="btn" id="go">${fg ? "Email me a reset link" : up ? "Create my account" : "Sign in"}</button>
+    </form>
+    ${mode === "in" ? `<button class="link" data-m="forgot" style="display:block;margin:14px auto 0">Forgot your password?</button>` : ""}
+    ${fg ? `<button class="link" data-m="in" style="display:block;margin:14px auto 0">‹ Back to sign in</button>` : ""}
+    <a class="ghost" href="#/" style="display:inline-block;margin-top:10px">‹ Home</a></div>`;
+    const f = document.getElementById("f"), emI = document.getElementById("em"), pwI = document.getElementById("pw");
+    emI.oninput = () => { email = emI.value; };
+    (email && pwI ? pwI : emI).focus({ preventScroll: true });
+    const eye = document.getElementById("eye");
+    if (eye) eye.onclick = () => { const show = pwI.type === "password"; pwI.type = show ? "text" : "password"; eye.textContent = show ? "Hide" : "Show"; eye.setAttribute("aria-label", show ? "Hide password" : "Show password"); };
+    app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      email = emI.value.trim(); const pw = pwI ? pwI.value : "", btn = document.getElementById("go"), out = document.getElementById("msg");
+      const show = (h, ok) => { out.innerHTML = `<div class="banner${ok ? "" : " err"}" style="margin:0 0 12px">${h}</div>`; };
+      if (!/^\S+@\S+\.\S+$/.test(email)) return show("Enter your email address.");
+      if (!fg && mode === "up" && pw.length < 8) return show("Use a password with at least 8 characters.");
+      if (!fg && !pw) return show("Enter your password.");
+      const label = btn.textContent; btn.disabled = true; btn.textContent = mode === "forgot" ? "Sending…" : mode === "up" ? "Creating your account…" : "Signing in…";
+      const done = () => { btn.disabled = false; btn.textContent = label; };
+      if (mode === "in") {
+        const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+        if (error) { done(); return show(authErr(error)); }
+        ls.set("mme-has-account", true); session = (await sb.auth.getSession()).data.session; goBack();
+      } else if (mode === "up") {
+        const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: BASE() } });
+        if (error) { done(); if (/already/i.test(error.message)) { mode = "in"; return draw(`<div class="banner err" style="margin:0 0 12px">${authErr(error)}</div>`); } return show(authErr(error)); }
+        ls.set("mme-has-account", true);
+        if (data.session) { session = data.session; toast("Your account is ready"); return goBack(); }
+        done();
+        // With email confirmation on, Supabase answers an existing email with an empty user instead of an error.
+        if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { mode = "in"; return draw(`<div class="banner err" style="margin:0 0 12px">There's already an account with this email. Sign in instead.</div>`); }
+        show(`<b>Check your email.</b> Tap the link we sent to ${esc(email)} to confirm your account. Open it on this phone, in this browser.`, true);
+      } else {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: BASE() + "?reset=1" });
+        done();
+        if (error) return show(authErr(error));
+        show(`<b>Check your email.</b> Tap the link we sent to ${esc(email)} to choose a new password. Open it on this phone, in this browser.`, true);
+      }
+    };
+  };
+  draw();
+}
+
+function resetPassword() {
+  if (!isHost()) { authNote = "That reset link didn't work here. It may have expired, or opened in a different browser. Ask for a new one below."; location.hash = "#/signin"; return; }
+  app.innerHTML = `<div class="view">${BRAND}<p class="h2">Choose a new password</p><p class="body" style="margin:6px 0 14px">For ${esc(session.user.email || "your account")}.</p>
+  <form id="f" novalidate><input type="email" autocomplete="username" value="${esc(session.user.email || "")}" hidden>
+  <label class="lab2" for="pw">New password</label><div class="pwrow"><input class="input" id="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" class="ghost" id="eye" aria-label="Show password">Show</button></div>
+  <div id="msg"></div><button class="btn" id="go">Save my new password</button></form></div>`;
+  const pwI = document.getElementById("pw"), eye = document.getElementById("eye");
+  pwI.focus({ preventScroll: true });
+  eye.onclick = () => { const s = pwI.type === "password"; pwI.type = s ? "text" : "password"; eye.textContent = s ? "Hide" : "Show"; };
   document.getElementById("f").onsubmit = async ev => {
-    ev.preventDefault(); const em = document.getElementById("em").value.trim(), btn = document.getElementById("go");
-    btn.disabled = true; btn.textContent = "Sending…";
-    const { error } = await sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + location.pathname } });
-    btn.disabled = false; btn.textContent = "Email me a link";
-    document.getElementById("msg").innerHTML = error ? `<div class="banner err" style="margin-top:12px">${esc(error.message)}</div>` : `<div class="banner" style="margin-top:12px"><b>Check your email.</b> Open the link on this phone or computer to sign in.</div>`;
+    ev.preventDefault(); const btn = document.getElementById("go"), out = document.getElementById("msg");
+    if (pwI.value.length < 8) { out.innerHTML = `<div class="banner err" style="margin:0 0 12px">Use a password with at least 8 characters.</div>`; return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    const { error } = await sb.auth.updateUser({ password: pwI.value });
+    if (error) { btn.disabled = false; btn.textContent = "Save my new password"; out.innerHTML = `<div class="banner err" style="margin:0 0 12px">${authErr(error)}</div>`; return; }
+    ls.set("mme-has-account", true); toast("New password saved"); location.hash = "#/host";
   };
 }
 
@@ -554,14 +634,25 @@ async function start() {
     session = (await sb.auth.getSession()).data.session;
     sb.auth.onAuthStateChange((evt, s) => {
       const was = session?.user?.id; session = s;
-      if (evt === "SIGNED_IN" && s && !s.user.is_anonymous && was !== s.user.id) {
+      if (evt === "PASSWORD_RECOVERY" && s) { location.hash = "#/reset"; return; }
+      if (evt === "SIGNED_IN" && s && !s.user.is_anonymous && was !== s.user.id && !location.hash.startsWith("#/signin")) {
         const back = ls.get("mme-return", "#/host"); try { localStorage.removeItem("mme-return"); } catch (e) {}
         if (location.hash !== back) location.hash = back; else route();
       }
     });
-    if (hadCode) {
-      const back = ls.get("mme-return", "#/host"); try { localStorage.removeItem("mme-return"); } catch (e) {}
-      history.replaceState(null, "", location.pathname + (session && !session.user.is_anonymous ? back : location.hash || ""));
+    // Coming back from an emailed link (confirm account or reset password)
+    const q = new URLSearchParams(location.search), hq = new URLSearchParams(location.hash.replace(/^#\/?/, "").includes("=") ? location.hash.slice(1) : "");
+    const linkErr = q.get("error_description") || hq.get("error_description");
+    const host = session && !session.user.is_anonymous;
+    if (linkErr) {
+      authNote = /expired|invalid/i.test(linkErr) ? "That email link has expired or was already used. Sign in with your password, or ask for a new link." : esc(linkErr);
+      history.replaceState(null, "", location.pathname + "#/signin");
+    } else if (q.get("reset")) {
+      if (!host) authNote = "That reset link didn't work here. It may have expired, or opened in a different browser than the one you asked from. Ask for a new one below.";
+      history.replaceState(null, "", location.pathname + (host ? "#/reset" : "#/signin"));
+    } else if (hadCode) {
+      if (host) { ls.set("mme-has-account", true); const back = ls.get("mme-return", "#/host"); try { localStorage.removeItem("mme-return"); } catch (e) {} history.replaceState(null, "", location.pathname + back); }
+      else { authNote = "Your email is confirmed. Sign in with your email and password."; ls.set("mme-has-account", true); history.replaceState(null, "", location.pathname + "#/signin"); }
     }
   }
   window.addEventListener("hashchange", route);

@@ -42,7 +42,13 @@ def handle(route):
     hdr = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json"}
     if req.method == "OPTIONS": return route.fulfill(status=200, headers=hdr)
     if path.startswith("/auth/v1/signup"):
-        return route.fulfill(status=200, headers=hdr, body=json.dumps(session(str(uuid.uuid4()), True)))
+        em = (json.loads(req.post_data or "{}") or {}).get("email")
+        return route.fulfill(status=200, headers=hdr, body=json.dumps(session(HOST if em else str(uuid.uuid4()), not em, em)))
+    if path.startswith("/auth/v1/token") and q.get("grant_type") == ["password"]:
+        b = json.loads(req.post_data or "{}")
+        if b.get("password") != "goodpass1": return route.fulfill(status=400, headers=hdr, body=json.dumps({"error": "invalid_grant", "error_description": "Invalid login credentials", "msg": "Invalid login credentials", "code": "invalid_credentials"}))
+        return route.fulfill(status=200, headers=hdr, body=json.dumps(session(HOST, False, b.get("email"))))
+    if path.startswith("/auth/v1/recover"): return route.fulfill(status=200, headers=hdr, body="{}")
     if path.startswith("/auth/v1/otp"): return route.fulfill(status=200, headers=hdr, body="{}")
     if path.startswith("/auth/v1/"): return route.fulfill(status=200, headers=hdr, body="{}")
     m = re.match(r"/storage/v1/object/public/(\w+)/(.+)", path)
@@ -179,8 +185,13 @@ with sync_playwright() as pw:
     print("guest cam after end shows retired:", g.locator("text=This frame is retired").count())
 
     # sign-in screen (signed out)
-    sc = b.new_context(**mobile); s = wire(sc, "signin"); s.goto(APP + "#/host"); s.wait_for_selector("text=Sign in to host")
-    s.fill("#em", "a@b.co"); s.click("#go"); s.wait_for_selector("text=Check your email"); shot(s, "17-signin")
+    sc = b.new_context(**mobile); s = wire(sc, "signin"); s.goto(APP + "#/host")
+    s.wait_for_selector("text=Create your host account"); shot(s, "17-create-account")
+    s.click("[data-m=in]"); s.fill("#em", "a@b.co"); s.fill("#pw", "wrongpass"); s.click("#go"); s.wait_for_selector("text=don't match"); shot(s, "18-wrong-password")
+    s.click("[data-m=forgot]"); s.click("#go"); s.wait_for_selector("text=Check your email"); shot(s, "19-forgot")
+    s.click("button[data-m=in]:has-text(\"Back\")"); s.fill("#pw", "goodpass1"); s.click("#go"); s.wait_for_selector("text=My events"); shot(s, "20-signed-in")
+    sc2 = b.new_context(**mobile); u = wire(sc2, "signup"); u.goto(APP + "#/host/new"); u.wait_for_selector("text=Create your host account")
+    u.fill("#em", "new@b.co"); u.fill("#pw", "short"); u.click("#go"); u.wait_for_selector("text=at least 8"); u.fill("#pw", "longenough1"); u.click("#go"); u.wait_for_selector("text=Plan your event"); shot(u, "21-signed-up")
     b.close()
 
 print("ALL POSTS:", [(p["kind"], p["guest_name"], p["in_feed"], p["to_host"], len(FILES.get("media/"+p["media_path"],(b"",))[0]), FILES.get("media/"+p["media_path"],(0,""))[1]) for p in DB["posts"]])
