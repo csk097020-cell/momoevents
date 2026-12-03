@@ -76,6 +76,7 @@ export async function frameVideo(file, fr, ev, onProgress = () => {}) {
     await v.play();
     await firstFrame(v);
     compose(x, v, ov, VW, VH);
+    const posterP = new Promise(r => c.toBlob(r, "image/jpeg", 0.8)); // still picture shown in the feed until someone taps play
     rec.start(500);
     draw();
     // safety stop
@@ -83,7 +84,8 @@ export async function frameVideo(file, fr, ev, onProgress = () => {}) {
     await done; clearTimeout(guard);
     const blob = new Blob(chunks, { type: type.split(";")[0] });
     if (!blob.size) throw new Error("The video came out empty. Try again.");
-    return { blob, type: type.split(";")[0], ext: type.includes("mp4") ? "mp4" : "webm", kind: "video" };
+    const poster = await posterP.catch(() => null);
+    return { blob, poster, type: type.split(";")[0], ext: type.includes("mp4") ? "mp4" : "webm", kind: "video" };
   } finally {
     cancelAnimationFrame(raf); v.pause(); v.remove(); URL.revokeObjectURL(url);
     try { ac && ac.close(); } catch (e) {}

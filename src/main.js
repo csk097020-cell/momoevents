@@ -47,6 +47,14 @@ function phase(e) {
 }
 const guestLink = e => `${location.origin}${location.pathname}#/e/${e.slug}`;
 const mediaUrl = path => sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+// Videos have a still picture saved next to them (<video>.jpg). Feeds show that and load the video only when played,
+// which keeps data use low at big events. Older videos without a picture fall back to loading the start of the video.
+const posterUrl = path => mediaUrl(path + ".jpg");
+const NOPOSTER = `var v=this.previousElementSibling;v.removeAttribute('poster');v.preload='metadata';this.remove()`;
+const videoTag = (p, cls) => `<video class="${cls}" src="${mediaUrl(p.media_path)}" poster="${posterUrl(p.media_path)}" controls playsinline preload="none"></video><img hidden alt="" src="${posterUrl(p.media_path)}" onerror="${NOPOSTER}">`;
+const thumbTag = p => p.kind === "video"
+  ? `<img class="th" src="${posterUrl(p.media_path)}" alt="" loading="lazy" onerror="this.outerHTML='<video class=&quot;th&quot; src=&quot;${mediaUrl(p.media_path)}#t=0.5&quot; muted playsinline preload=&quot;metadata&quot;></video>'">`
+  : `<img class="th" src="${mediaUrl(p.media_path)}" alt="" loading="lazy">`;
 const slugify = s => (s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "event") + "-" + Math.random().toString(36).slice(2, 6);
 
 // ───────────── router ─────────────
@@ -364,7 +372,7 @@ async function manage(id) {
     ${ph === "closed" ? `<div class="card center"><p class="body">The album is closed. Guests can't see it anymore.</p></div>${posts.length ? `<button class="btn2" data-a="dlall">Download everything</button>` : ""}` : ""}
     <a class="btn2" href="#/e/${esc(ev.slug)}">See it as a guest</a><a class="btn2" href="#/host/edit/${ev.id}">Edit the event</a>
     <p class="h2" style="font-size:19px;margin:22px 0 4px">What guests sent</p><p class="cap" style="margin:0 0 10px">${posts.length ? `${posts.length} momentos · ${sent} sent to you${rep ? ` · ${rep} reported` : ""}` : "Nothing yet. New momentos appear here as guests post them."}</p>
-    ${posts.map(p => `<div class="irow${p.hidden ? " hid" : ""}">${p.kind === "video" ? `<video class="th" src="${mediaUrl(p.media_path)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img class="th" src="${mediaUrl(p.media_path)}" alt="" loading="lazy">`}<div><b style="font-size:14px">${esc(p.guest_name)}</b> <span class="cap">${esc(postTime(p, ev))} · ${p.kind}</span>${p.caption ? `<div class="cap" style="color:var(--ink2)">${esc(p.caption)}</div>` : ""}<div>${p.to_host ? '<span class="chip">Sent to you</span>' : ""}${!p.in_feed ? '<span class="chip">Not in feed</span>' : ""}${p.hidden ? '<span class="chip">Hidden</span>' : ""}${reports.has(p.id) ? '<span class="chip r">Reported</span>' : ""}${cmCount[p.id] ? `<span class="chip">${cmCount[p.id]} comment${cmCount[p.id] > 1 ? "s" : ""}</span>` : ""}</div></div><div style="display:grid;gap:4px"><a class="lbtn" style="display:grid;place-items:center;text-decoration:none;font-size:13px" href="${mediaUrl(p.media_path)}" target="_blank" rel="noopener">Open</a>${p.in_feed ? `<button class="lbtn" data-hide="${p.id}" style="font-size:13px">${p.hidden ? "Show" : "Hide"}</button>` : ""}</div></div>`).join("")}
+    ${posts.map(p => `<div class="irow${p.hidden ? " hid" : ""}">${thumbTag(p)}<div><b style="font-size:14px">${esc(p.guest_name)}</b> <span class="cap">${esc(postTime(p, ev))} · ${p.kind}</span>${p.caption ? `<div class="cap" style="color:var(--ink2)">${esc(p.caption)}</div>` : ""}<div>${p.to_host ? '<span class="chip">Sent to you</span>' : ""}${!p.in_feed ? '<span class="chip">Not in feed</span>' : ""}${p.hidden ? '<span class="chip">Hidden</span>' : ""}${reports.has(p.id) ? '<span class="chip r">Reported</span>' : ""}${cmCount[p.id] ? `<span class="chip">${cmCount[p.id]} comment${cmCount[p.id] > 1 ? "s" : ""}</span>` : ""}</div></div><div style="display:grid;gap:4px"><a class="lbtn" style="display:grid;place-items:center;text-decoration:none;font-size:13px" href="${mediaUrl(p.media_path)}" target="_blank" rel="noopener">Open</a>${p.in_feed ? `<button class="lbtn" data-hide="${p.id}" style="font-size:13px">${p.hidden ? "Show" : "Hide"}</button>` : ""}</div></div>`).join("")}
     <p class="cap" style="margin-top:8px">Hide removes a momento from the feed for every guest. To read or delete comments, open <b>See it as a guest</b>: as the host you can delete any comment there.</p></div>`;
   }
   app.onclick = async e => {
@@ -434,7 +442,7 @@ async function guestApp(slug) {
   const feedPosts = () => st.posts.filter(p => p.in_feed && !p.hidden);
   const likeCount = id => st.likes.filter(l => l.post_id === id).length;
   const iLike = id => st.likes.some(l => l.post_id === id && l.user_id === uid());
-  const media = (p, cls = "framepic") => p.kind === "video" ? `<video class="${cls}" src="${mediaUrl(p.media_path)}" controls playsinline preload="metadata"></video>` : `<img class="${cls}" src="${mediaUrl(p.media_path)}" alt="Momento by ${esc(p.guest_name)}" loading="lazy">`;
+  const media = (p, cls = "framepic") => p.kind === "video" ? videoTag(p, cls) : `<img class="${cls}" src="${mediaUrl(p.media_path)}" alt="Momento by ${esc(p.guest_name)}" loading="lazy">`;
 
   function joinView() {
     const p = ph(), over = p !== "live";
@@ -483,7 +491,7 @@ async function guestApp(slug) {
     const v = feedPosts().map(p => ({ ...p, t: hhmm(p.created_at, ev.timezone) }));
     const items = [...(ev.schedule || []).map(s => ({ ...s, t: s.time, mark: 1 })), ...v].sort((a, b) => a.t.localeCompare(b.t) || (b.mark || 0) - (a.mark || 0));
     return `<p class="h2" style="margin:4px 0 2px">The event timeline</p><p class="cap" style="margin:0 0 12px">${v.length} momentos, placed by the time they were taken.</p>
-    ${items.length ? `<ul class="tl">${items.map(x => x.mark ? `<li class="mark"><span class="t">${fmtClock(x.t)}</span><span class="ev">${esc(x.label)}</span></li>` : `<li><span class="t">${fmtClock(x.t)}</span><div class="row">${x.kind === "video" ? `<video class="th" src="${mediaUrl(x.media_path)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img class="th" src="${mediaUrl(x.media_path)}" alt="" loading="lazy">`}<span class="body"><b style="color:var(--ink)">${esc(x.guest_name)}</b> ${x.kind === "video" ? "filmed a video" : "took a photo"}${x.caption ? `: ${esc(x.caption)}` : ""}</span></div></li>`).join("")}</ul>` : `<div class="card center"><p class="body">Nothing on the timeline yet.</p></div>`}`;
+    ${items.length ? `<ul class="tl">${items.map(x => x.mark ? `<li class="mark"><span class="t">${fmtClock(x.t)}</span><span class="ev">${esc(x.label)}</span></li>` : `<li><span class="t">${fmtClock(x.t)}</span><div class="row">${thumbTag(x)}<span class="body"><b style="color:var(--ink)">${esc(x.guest_name)}</b> ${x.kind === "video" ? "filmed a video" : "took a photo"}${x.caption ? `: ${esc(x.caption)}` : ""}</span></div></li>`).join("")}</ul>` : `<div class="card center"><p class="body">Nothing on the timeline yet.</p></div>`}`;
   }
   function view() {
     if (!st.joined) { app.innerHTML = joinView(); drawPv(); return; }
@@ -506,7 +514,7 @@ async function guestApp(slug) {
     const nm = (document.getElementById("gname")?.value || "").trim();
     if (!nm) return toast("Add your first name to join");
     st.name = nm; ls.set(nameKey, nm);
-    if (!session) { const { error } = await sb.auth.signInAnonymously(); if (error) return toast(errMsg(error)); session = (await sb.auth.getSession()).data.session; }
+    if (!session) { const { error } = await sb.auth.signInAnonymously(); if (error) return toast(error.status === 429 || /rate limit/i.test(error.message || "") ? "Lots of people are joining on this Wi-Fi. Turn off Wi-Fi to use your cell data, then tap Join again." : errMsg(error)); session = (await sb.auth.getSession()).data.session; }
     ls.set(joinedKey, true); st.joined = true;
     await load(); subscribe(); view(); toast(`Welcome, ${nm}!`);
   }
@@ -527,8 +535,9 @@ async function guestApp(slug) {
       const path = `${ev.id}/${uid()}/${crypto.randomUUID()}.${out.ext}`;
       const up = await sb.storage.from("media").upload(path, out.blob, { contentType: out.type });
       if (up.error) throw up.error;
+      if (out.poster) await sb.storage.from("media").upload(path + ".jpg", out.poster, { contentType: "image/jpeg" }).catch(() => {});
       const { error } = await sb.from("posts").insert({ event_id: ev.id, guest_name: st.name, kind: out.kind, media_path: path, caption: d.caption, in_feed: d.feed, to_host: d.host, guests_can_save: d.feed && d.share });
-      if (error) { await sb.storage.from("media").remove([path]); throw error; }
+      if (error) { await sb.storage.from("media").remove([path, path + ".jpg"]); throw error; }
       st.busy = false; st.draft = null; await load();
       st.tab = d.feed ? "feed" : "mine"; view();
       toast(d.feed ? (d.host ? `Posted, and sent to ${ev.host_name}` : "Posted to the feed") : d.host ? `Sent to ${ev.host_name}` : "Kept to yourself");
@@ -611,12 +620,15 @@ async function guestApp(slug) {
     if (D.del) {
       const p = st.posts.find(x => x.id === D.del);
       const s = sheet(`<p class="h2" style="font-size:20px">Delete this momento?</p><p class="body" style="margin:8px 0 14px">It's removed from the feed and from ${esc(ev.host_name)}'s collection. This can't be undone.</p><button class="btn" id="yes">Delete</button><button class="btn2" data-close>Cancel</button>`);
-      s.querySelector("#yes").onclick = async () => { closeSheet(); const { error } = await sb.from("posts").delete().eq("id", p.id); if (error) return toast(errMsg(error)); await sb.storage.from("media").remove([p.media_path]); st.posts = st.posts.filter(x => x !== p); rerender(); toast("Deleted"); };
+      s.querySelector("#yes").onclick = async () => { closeSheet(); const { error } = await sb.from("posts").delete().eq("id", p.id); if (error) return toast(errMsg(error)); await sb.storage.from("media").remove([p.media_path, p.media_path + ".jpg"]); st.posts = st.posts.filter(x => x !== p); rerender(); toast("Deleted"); };
     }
   };
-  let ch = null;
+  let ch = null, poll = null, soon = null;
   function subscribe() {
     if (ch) return;
+    // With hundreds of phones, refreshing all at the same instant floods the database, so each phone waits 1–5s
+    // and folds bursts of new posts into one refresh.
+    const later = () => { if (!soon) soon = setTimeout(() => { soon = null; refresh(); }, 1000 + Math.random() * 4000); };
     const refresh = async () => {
       await load();
       if (st.draft || !(st.tab === "feed" || st.tab === "time" || st.tab === "mine")) return;
@@ -625,14 +637,18 @@ async function guestApp(slug) {
       rerender();
     };
     ch = sb.channel("guest-" + ev.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${ev.id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `event_id=eq.${ev.id}` }, refresh)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `event_id=eq.${ev.id}` }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "comments", filter: `event_id=eq.${ev.id}` }, later)
+      .subscribe(status => {
+        // If live updates are full or drop out, check for new posts every 20–30s instead, until they come back.
+        if (status === "SUBSCRIBED") { clearInterval(poll); poll = null; }
+        else if (!poll && /ERROR|TIMED_OUT|CLOSED/.test(status)) poll = setInterval(later, 20000 + Math.random() * 10000);
+      });
   }
   // the phase can change while the page is open (frame retires at its time)
   let lastPh = ph();
   const tick = setInterval(() => { const p = ph(); if (p !== lastPh) { lastPh = p; if (p !== "live") st.draft = null; if (st.tab === "cam" && p !== "live") st.tab = "feed"; view(); } }, 30000);
-  onLeave(() => { clearInterval(tick); ch && sb.removeChannel(ch); app.onclick = app.onchange = app.oninput = app.onsubmit = null; });
+  onLeave(() => { clearInterval(tick); clearInterval(poll); clearTimeout(soon); ch && sb.removeChannel(ch); app.onclick = app.onchange = app.oninput = app.onsubmit = null; });
   if (st.joined) { await load(); subscribe(); }
   view();
 }
