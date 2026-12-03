@@ -24,6 +24,17 @@ function pickType() {
 }
 export const canFrameVideo = () => !!(pickType() && HTMLCanvasElement.prototype.captureStream);
 
+// Resolves once the video has a decoded picture to draw (or after a short safety wait).
+function firstFrame(v) {
+  return new Promise(ok => {
+    let done = false; const fin = () => { if (!done) { done = true; ok(); } };
+    setTimeout(fin, 1500);
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => fin());
+    const check = () => { if (done) return; if (v.readyState >= 2 && v.currentTime > 0) fin(); else requestAnimationFrame(check); };
+    check();
+  });
+}
+
 // Plays the video into a canvas with the frame on top and records it: framed, trimmed to 10s, compressed.
 // Must be started from a tap (needed for sound on phones).
 export async function frameVideo(file, fr, ev, onProgress = () => {}) {
@@ -56,14 +67,16 @@ export async function frameVideo(file, fr, ev, onProgress = () => {}) {
     rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
     const done = new Promise(r => (rec.onstop = r));
     const draw = () => {
-      compose(x, v, ov, VW, VH);
+      if (v.readyState >= 2) compose(x, v, ov, VW, VH); // keep the last good picture if the video stalls
       onProgress(Math.min(1, v.currentTime / len));
       if (v.currentTime >= len || v.ended) { if (rec.state === "recording") rec.stop(); return; }
       raf = requestAnimationFrame(draw);
     };
+    // Wait for the video's first real picture before recording, so the clip never opens on a blank window.
+    await v.play();
+    await firstFrame(v);
     compose(x, v, ov, VW, VH);
     rec.start(500);
-    await v.play();
     draw();
     // safety stop
     const guard = setTimeout(() => rec.state === "recording" && rec.stop(), (len + 4) * 1000);
