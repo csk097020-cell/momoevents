@@ -373,7 +373,9 @@ async function manage(id) {
     <a class="btn2" href="#/e/${esc(ev.slug)}">See it as a guest</a><a class="btn2" href="#/host/edit/${ev.id}">Edit the event</a>
     <p class="h2" style="font-size:19px;margin:22px 0 4px">What guests sent</p><p class="cap" style="margin:0 0 10px">${posts.length ? `${posts.length} momentos · ${sent} sent to you${rep ? ` · ${rep} reported` : ""}` : "Nothing yet. New momentos appear here as guests post them."}</p>
     ${posts.map(p => `<div class="irow${p.hidden ? " hid" : ""}">${thumbTag(p)}<div><b style="font-size:14px">${esc(p.guest_name)}</b> <span class="cap">${esc(postTime(p, ev))} · ${p.kind}</span>${p.caption ? `<div class="cap" style="color:var(--ink2)">${esc(p.caption)}</div>` : ""}<div>${p.to_host ? '<span class="chip">Sent to you</span>' : ""}${!p.in_feed ? '<span class="chip">Not in feed</span>' : ""}${p.hidden ? '<span class="chip">Hidden</span>' : ""}${reports.has(p.id) ? '<span class="chip r">Reported</span>' : ""}${cmCount[p.id] ? `<span class="chip">${cmCount[p.id]} comment${cmCount[p.id] > 1 ? "s" : ""}</span>` : ""}</div></div><div style="display:grid;gap:4px"><a class="lbtn" style="display:grid;place-items:center;text-decoration:none;font-size:13px" href="${mediaUrl(p.media_path)}" target="_blank" rel="noopener">Open</a>${p.in_feed ? `<button class="lbtn" data-hide="${p.id}" style="font-size:13px">${p.hidden ? "Show" : "Hide"}</button>` : ""}</div></div>`).join("")}
-    <p class="cap" style="margin-top:8px">Hide removes a momento from the feed for every guest. To read or delete comments, open <b>See it as a guest</b>: as the host you can delete any comment there.</p></div>`;
+    <p class="cap" style="margin-top:8px">Hide removes a momento from the feed for every guest. To read or delete comments, open <b>See it as a guest</b>: as the host you can delete any comment there.</p>
+    <button class="ghost danger" data-a="delete" style="width:100%;margin-top:22px">${svg(I.trash)} Delete this event</button>
+    <p class="cap center" style="margin:2px 0 0">Removes the event, its frame and every momento for good.</p></div>`;
   }
   app.onclick = async e => {
     const t = e.target.closest("button"); if (!t) return; const D = t.dataset;
@@ -387,7 +389,36 @@ async function manage(id) {
       })) return;
     }
     if (D.a === "dlall") downloadAll(t);
+    if (D.a === "delete") deleteSheet();
   };
+  function deleteSheet() {
+    const n = posts.length;
+    const d = sheet(`<p class="h2" style="font-size:20px">Delete ${esc(ev.name)}?</p>
+      <p class="body" style="margin:8px 0 10px">This deletes the event, its frame${n ? `, and all ${n} momento${n > 1 ? "s" : ""} guests took, with their comments` : ""}. The QR code and invite link stop working. <b>This can't be undone.</b></p>
+      ${n ? `<p class="body" style="margin:0 0 10px">Want to keep the momentos? Tap <b>Download everything</b> first.</p>` : ""}
+      <label class="lab2" for="delname">Type <b>DELETE</b> to confirm</label><input class="input" id="delname" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn danger" id="yes" disabled>Delete forever</button><button class="btn2" data-close>Cancel</button>`);
+    const inp = d.querySelector("#delname"), yes = d.querySelector("#yes");
+    inp.oninput = () => { yes.disabled = inp.value.trim().toUpperCase() !== "DELETE"; };
+    yes.onclick = async () => { yes.disabled = true; yes.textContent = "Deleting…"; try { await deleteEvent(); } catch (er) { yes.disabled = false; yes.textContent = "Delete forever"; toast(errMsg(er)); } };
+  }
+  async function deleteEvent() {
+    // 1. the files, while the event still exists (the storage rules check you host it)
+    const { data: paths, error: pe } = await sb.rpc("event_media_paths", { p_event: ev.id });
+    if (pe) throw pe;
+    const files = (paths || []).map(x => typeof x === "string" ? x : x.event_media_paths);
+    for (let i = 0; i < files.length; i += 500) { const { error } = await sb.storage.from("media").remove(files.slice(i, i + 500)); if (error) throw error; }
+    // 2. the uploaded frame, unless another of your events uses the same picture
+    const img = ev.frame && ev.frame.img, mark = "/object/public/frames/";
+    if (img && img.includes(mark)) {
+      const { count } = await sb.from("events").select("id", { count: "exact", head: true }).eq("host_id", uid()).neq("id", ev.id).eq("frame->>img", img);
+      if (!count) await sb.storage.from("frames").remove([decodeURIComponent(img.split(mark)[1].split("?")[0])]);
+    }
+    // 3. the event (its posts, likes, reports and comments go with it)
+    const { error } = await sb.from("events").delete().eq("id", ev.id);
+    if (error) throw error;
+    closeSheet(); toast("Event deleted"); location.hash = "#/host";
+  }
   function confirmSheet(title, text, yes, fn) {
     const d = sheet(`<p class="h2" style="font-size:20px">${esc(title)}</p><p class="body" style="margin:8px 0 14px">${esc(text)}</p><button class="btn" id="yes">${esc(yes)}</button><button class="btn2" data-close>Cancel</button>`);
     d.querySelector("#yes").onclick = () => { closeSheet(); fn(); };

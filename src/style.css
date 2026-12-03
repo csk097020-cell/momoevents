@@ -108,3 +108,5 @@ body{background:linear-gradient(#F4EBD4,#E3DCC0 56%,#C8C8A5) fixed}
 .cmform{display:flex;gap:8px;align-items:center;margin:6px 0 8px}.cmform .input{margin:0;height:44px}
 .cmpeek{display:block;width:100%;text-align:left;border:0;background:none;padding:2px 2px 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}.cmpeek span{color:var(--mute)}
 .pwrow{position:relative}.pwrow .input{padding-right:72px}.pwrow .ghost{position:absolute;right:6px;top:8px;min-height:40px;color:var(--violetD)}
+.ghost.danger{color:#A2403A;display:flex;align-items:center;justify-content:center;gap:6px}.ghost.danger svg{width:18px;height:18px}
+.btn.danger{background:#B8433C;margin-top:12px}

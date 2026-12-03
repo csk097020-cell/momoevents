@@ -73,7 +73,14 @@ def handle(route):
         FILES[key] = (body, ct)
         return route.fulfill(status=200, headers=hdr, body=json.dumps({"Key": key}))
     if path.startswith("/storage/v1/object/") and req.method == "DELETE":
-        return route.fulfill(status=200, headers=hdr, body="[]")
+        bucket = path.rstrip("/").split("/")[-1]; gone = []
+        for k in (json.loads(req.post_data or "{}") or {}).get("prefixes", []):
+            if FILES.pop(bucket + "/" + k, None) is not None: gone.append({"name": k})
+        return route.fulfill(status=200, headers=hdr, body=json.dumps(gone))
+    if path == "/rest/v1/rpc/event_media_paths":
+        e = (json.loads(req.post_data or "{}") or {}).get("p_event")
+        mine = any(x["id"] == e and x["host_id"] == me for x in DB["events"])
+        return route.fulfill(status=200, headers=hdr, body=json.dumps([k[6:] for k in FILES if mine and k.startswith(f"media/{e}/")]))
     m = re.match(r"/rest/v1/(\w+)", path)
     if m:
         t = DB[m.group(1)]; single = "vnd.pgrst.object" in req.headers.get("accept", "")
@@ -100,6 +107,10 @@ def handle(route):
         elif req.method == "DELETE":
             rows = [r for r in t if match(r, q)]
             for r in rows: t.remove(r)
+            if m.group(1) == "events":  # on delete cascade
+                gone = {r["id"] for r in rows}; pids = {p["id"] for p in DB["posts"] if p["event_id"] in gone}
+                for k in ("posts", "comments"): DB[k][:] = [x for x in DB[k] if x.get("event_id") not in gone]
+                for k in ("likes", "reports"): DB[k][:] = [x for x in DB[k] if x["post_id"] not in pids]
         if single:
             if len(rows) != 1: return route.fulfill(status=406, headers=hdr, body=json.dumps({"code": "PGRST116", "message": "JSON object requested, multiple (or no) rows returned", "details": "", "hint": None}))
             return route.fulfill(status=200, headers=hdr, body=json.dumps(rows[0]))
@@ -183,6 +194,13 @@ with sync_playwright() as pw:
     # guest after end
     g.reload(); g.wait_for_timeout(1200); g.click("[data-tab=cam]"); g.wait_for_timeout(300); shot(g, "16-guest-ended")
     print("guest cam after end shows retired:", g.locator("text=This frame is retired").count())
+
+    # host deletes the event
+    h.click("button[data-a=delete]"); h.wait_for_selector("#delname"); shot(h, "16b-delete-confirm")
+    print("delete button starts disabled:", h.is_disabled("#yes"))
+    h.fill("#delname", "delete"); h.click("#yes"); h.wait_for_selector("text=No events yet"); shot(h, "16c-deleted")
+    print("after delete — events:", len(DB["events"]), "posts:", len(DB["posts"]), "comments:", len(DB["comments"]), "media files:", len([k for k in FILES if k.startswith("media/")]))
+    g.reload(); g.wait_for_selector("text=We couldn't find that event"); print("guest link after delete: not found")
 
     # sign-in screen (signed out)
     sc = b.new_context(**mobile); s = wire(sc, "signin"); s.goto(APP + "#/host")

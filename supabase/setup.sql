@@ -184,7 +184,7 @@ drop policy if exists "remove own or hosted media" on storage.objects;
 create policy "remove own or hosted media" on storage.objects for delete to authenticated using (
   bucket_id = 'media' and (
     (storage.foldername(name))[2] = auth.uid()::text
-    or exists (select 1 from public.events e where e.id::text = (storage.foldername(name))[1] and e.host_id = auth.uid())
+    or exists (select 1 from public.events e where e.id::text = (storage.foldername(objects.name))[1] and e.host_id = auth.uid())
   )
 );
 drop policy if exists "hosts upload frames" on storage.objects;
